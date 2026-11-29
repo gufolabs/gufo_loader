@@ -265,9 +265,9 @@ class Loader(Generic[T]):
 
     def __iter__(self) -> Iterator[str]:
         """
-        Iterate over plugin names.
+        Iterate over plugin public keys.
 
-        Iterate over all existing plugin names.
+        Iterate over all existing plugin public keys.
         Shortcut for
 
         ``` py
@@ -275,7 +275,7 @@ class Loader(Generic[T]):
         ```
 
         Returns:
-            Iterable of plugin names.
+            Iterable of plugin public keys.
         """
         return iter(self.keys())
 
