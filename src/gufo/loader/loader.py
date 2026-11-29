@@ -53,6 +53,13 @@ class Loader(Generic[T]):
         `base` and `bases` parameters are mutually exclusive.
         Either `base` or `bases` must be provided.
 
+        The public surface (`get()`, `__getitem__`, `keys()`, `exclude`)
+        operates in key space: public keys passed by the user are mapped
+        to module names with `encode_key()` and back with `decode_key()`.
+        The internal state (item cache, module discovery) works in module
+        space. Both hooks are identity by default, so public keys and
+        module names coincide.
+
     """
 
     def __init__(  # noqa: PLR0913
@@ -97,7 +104,17 @@ class Loader(Generic[T]):
         Note:
             Internal method. Must not be used directly.
         """
-        return get_args(self.__orig_class__)[0]  # type: ignore
+        # Instantiated generic, i.e. Loader[type[Base]](...)
+        orig_class = getattr(self, "__orig_class__", None)
+        # Plain subclass of an instantiated generic, i.e.
+        # class MyLoader(Loader[type[Base]]): ...
+        if orig_class is None:
+            orig_bases = getattr(type(self), "__orig_bases__", ())
+            orig_class = next(
+                (b for b in orig_bases if get_args(b)),
+                None,
+            )
+        return get_args(orig_class)[0]  # type: ignore
 
     def _get_validator(self) -> Callable[[Any], bool]:
         """
@@ -236,6 +253,10 @@ class Loader(Generic[T]):
 
         Raises:
             KeyError: if plugin is missed.
+
+        Note:
+            `name` is a public key. It is mapped to a module name
+            with `encode_key()` before the lookup.
         """
         kls = self.get(name)
         if kls is None:
@@ -244,9 +265,9 @@ class Loader(Generic[T]):
 
     def __iter__(self) -> Iterator[str]:
         """
-        Iterate over plugin names.
+        Iterate over plugin public keys.
 
-        Iterate over all existing plugin names.
+        Iterate over all existing plugin public keys.
         Shortcut for
 
         ``` py
@@ -254,7 +275,7 @@ class Loader(Generic[T]):
         ```
 
         Returns:
-            Iterable of plugin names.
+            Iterable of plugin public keys.
         """
         return iter(self.keys())
 
@@ -275,6 +296,10 @@ class Loader(Generic[T]):
         Returns:
             Plugin item if found, otherwise the explicit default value.
             If default is omitted, returns None when plugin is missing.
+
+        Note:
+            `name` is a public key. It is mapped to a module name
+            with `encode_key()` before the lookup.
         """
         kls = self._get_item(name)
         if kls is not None:
@@ -282,6 +307,56 @@ class Loader(Generic[T]):
         if default is not None:
             return default
         return None
+
+    def encode_key(self, name: str) -> str:
+        """
+        Map a public key to a module name.
+
+        Public keys are the names users pass to `get()` and `__getitem__()`.
+        Module names are the names of python modules in plugin packages.
+        By default they coincide, so this method is an identity.
+
+        Override this method in subclasses to support public keys that
+        differ from module names, e.g. dot-separated logical names
+        ("Cisco.IOS") mapped to flat module names ("cisco__ios").
+
+        Contract:
+
+        * `get()` and `__getitem__()` call this method exactly once,
+            before the cache lookup. Everything downstream (item cache,
+            module import) works in module space.
+        * The item cache is indexed by module names. Two distinct public
+            keys encoding to the same module name correctly share the
+            same cache slot and return the same item.
+
+        Args:
+            name: Public key.
+
+        Returns:
+            Module name.
+        """
+        return name
+
+    def decode_key(self, name: str) -> str:
+        """
+        Map a module name to a public key.
+
+        Reverse mapping of `encode_key()`, used by `keys()` to report
+        public keys instead of module names. By default this method is
+        an identity, so `keys()` reports module names.
+
+        If `decode_key()` is not overridden (identity) or is overridden
+        irreversibly, `keys()`, `values()` and `items()` operate with
+        module names as public keys, which is acceptable as long as
+        `encode_key()` is idempotent on module names.
+
+        Args:
+            name: Module name.
+
+        Returns:
+            Public key.
+        """
+        return name
 
     def _get_item(self, name: str) -> T | None:
         """
@@ -298,9 +373,12 @@ class Loader(Generic[T]):
         Note:
             Internal method. Must not be used directly.
         """
+        # Public keys are compared before the mapping
         if name in self._exclude:
             msg = "Trying to import excluded name"
             raise RuntimeError(msg)
+        # Everything downstream works in module space
+        name = self.encode_key(name)
         with self._lock:
             kls = self._classes.get(name)
             if kls is not None:
@@ -370,21 +448,26 @@ class Loader(Generic[T]):
 
     def keys(self) -> Iterable[str]:
         """
-        Iterate over plugin name.
+        Iterate over plugin names.
 
-        Iterable yielding all existing plugin names.
+        Iterable yielding all existing plugin names as public keys.
+        Module names are deduplicated in module space and then
+        mapped to public keys with `decode_key()`.
 
         Returns:
-            Iterable of strings with all plugin names.
+            Iterable of strings with all plugin public keys.
 
         Note:
             `keys()` do not force plugin module loading and instantiation.
         """
         seen: set[str] = set()
         for mi in iter_modules(self._paths):
-            if mi.name not in seen and mi.name not in self._exclude:
+            if (
+                mi.name not in seen
+                and self.decode_key(mi.name) not in self._exclude
+            ):
                 seen.add(mi.name)
-        yield from sorted(seen)
+        yield from sorted(self.decode_key(n) for n in seen)
 
     def values(self) -> Iterable[T]:
         """

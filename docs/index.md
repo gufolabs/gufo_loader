@@ -93,6 +93,7 @@ Gufo Loader focuses on predictable runtime object resolution while preserving th
 - Resolution caching
 - Optional negative caching
 - Multiple package namespaces
+- Custom key to module mappings
 - Deterministic resolution
 - Secure-by-design implementation
 - Production-tested
