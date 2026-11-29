@@ -85,5 +85,5 @@ Attributes:
 from .loader import Loader, ModulePolicy
 from .resolver import ImportPathResolver
 
-__version__: str = "3.0.0"
+__version__: str = "3.1.0"
 __all__ = ["ImportPathResolver", "Loader", "ModulePolicy"]
