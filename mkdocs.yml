@@ -16,6 +16,7 @@ nav:
       - Subclass Scheme: examples/subclass.md
       - Protocol Scheme: examples/protocol.md
       - Singleton Scheme: examples/singleton.md
+      - Custom Key Mapping: examples/key-mapping.md
   - Migrating:
       - Overview: migrating/index.md
       - From pluggy: migrating/pluggy.md

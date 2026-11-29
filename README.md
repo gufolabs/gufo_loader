@@ -125,6 +125,7 @@ Loader[MyProtocol]
 - **Secure by design** — only explicit Python imports are performed
 - **Deterministic behavior** — predictable resolution for identical inputs
 - **Multi-package support** — load plugins from multiple namespaces
+- **Custom key mappings** — map public plugin keys to module names via `encode_key()` / `decode_key()`
 
 ## On Gufo Stack
 

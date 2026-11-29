@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 To see unreleased changes, please see the [CHANGELOG on the master branch](https://github.com/gufolabs/gufo_loader/blob/master/CHANGELOG.md) guide.
 
+## [Unreleased]
+
+### Added
+
+* `Loader.encode_key()` / `Loader.decode_key()` public hooks for mapping
+  public plugin keys to module names. See the Custom Key Mapping example
+  for the key-space vs module-space contract.
+* `Loader` subclasses of an instantiated generic (i.e.
+  `class MyLoader(Loader[type[Base]])`) can now be instantiated
+  directly without re-parameterizing.
+
 ## 3.0.0 - 2026-10-28
 
 ### Added
